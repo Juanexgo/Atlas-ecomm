@@ -1,0 +1,544 @@
+openapi: 3.1.0
+info:
+  title: Atlas Commerce API
+  version: 0.1.0
+  description: >
+    One backend, two route trees. Storefront endpoints under /storefront, internal
+    Command Center endpoints under /admin. This contract is the single source of truth
+    for packages/types (generated via openapi-typescript).
+servers:
+  - url: /api/v1
+
+tags:
+  - name: auth
+  - name: catalog
+  - name: cart
+  - name: checkout
+  - name: payments
+  - name: orders
+  - name: inventory
+  - name: promotions
+  - name: returns
+  - name: fraud
+  - name: analytics
+  - name: audit
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: validation_error }
+        message: { type: string }
+        details: { type: object, additionalProperties: true }
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, description: minor units, example: 12999 }
+        currency: { type: string, example: USD }
+    Page:
+      type: object
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        per_page: { type: integer }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    TokenPair:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer }
+
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        slug: { type: string }
+        description: { type: string }
+        brand: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        images: { type: array, items: { type: string } }
+        variants: { type: array, items: { $ref: '#/components/schemas/Variant' } }
+        rating: { type: number, nullable: true }
+    Variant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        attributes: { type: object, additionalProperties: { type: string } }
+        skus: { type: array, items: { $ref: '#/components/schemas/Sku' } }
+    Sku:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        price: { $ref: '#/components/schemas/Money' }
+        compare_at: { $ref: '#/components/schemas/Money', nullable: true }
+        available: { type: integer, description: available_to_sell across warehouses }
+    ProductCreateRequest:
+      type: object
+      required: [title, slug, variants]
+      properties:
+        title: { type: string }
+        slug: { type: string }
+        description: { type: string }
+        brand: { type: string }
+        category: { type: string }
+        images: { type: array, items: { type: string } }
+        variants:
+          type: array
+          items:
+            type: object
+            required: [title, skus]
+            properties:
+              title: { type: string }
+              attributes: { type: object, additionalProperties: { type: string } }
+              skus:
+                type: array
+                items:
+                  type: object
+                  required: [code, amount, currency]
+                  properties:
+                    code: { type: string }
+                    amount: { type: integer, format: int64, description: price in minor units }
+                    currency: { type: string, minLength: 3, maxLength: 3 }
+                    compare_at: { type: integer, format: int64, nullable: true, description: was-price in minor units }
+                    initial_stock: { type: integer, minimum: 0 }
+                    reorder_point: { type: integer, minimum: 0 }
+                    warehouse_code: { type: string }
+    ProductUpdateRequest:
+      type: object
+      required: [title, slug]
+      properties:
+        title: { type: string }
+        slug: { type: string }
+        description: { type: string }
+        brand: { type: string }
+        category: { type: string }
+        image: { type: string }
+        sku_id: { type: string, format: uuid }
+        amount: { type: integer, format: int64, description: price in minor units }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        compare_at: { type: integer, format: int64, nullable: true, description: was-price in minor units }
+        clear_compare_at: { type: boolean }
+
+    Reservation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sku_id: { type: string, format: uuid }
+        warehouse_id: { type: string, format: uuid }
+        qty: { type: integer }
+        status: { type: string, enum: [held, committed, released, expired] }
+        expires_at: { type: string, format: date-time }
+    ReserveRequest:
+      type: object
+      required: [ref_type, ref_id, lines]
+      properties:
+        ref_type: { type: string, enum: [checkout_session, order] }
+        ref_id: { type: string, format: uuid }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [sku_id, qty]
+            properties:
+              sku_id: { type: string, format: uuid }
+              qty: { type: integer, minimum: 1 }
+
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status:
+          type: string
+          enum: [created, processing, packed, shipped, delivered, returned, cancelled]
+        total: { $ref: '#/components/schemas/Money' }
+        lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        timeline: { type: array, items: { $ref: '#/components/schemas/OrderEvent' } }
+        placed_at: { type: string, format: date-time }
+    OrderLine:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        title: { type: string }
+        qty: { type: integer }
+        unit_price: { $ref: '#/components/schemas/Money' }
+    OrderEvent:
+      type: object
+      properties:
+        from_status: { type: string, nullable: true }
+        to_status: { type: string }
+        note: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    FraudScore:
+      type: object
+      properties:
+        order_id: { type: string, format: uuid }
+        score: { type: number }
+        level: { type: string, enum: [low, medium, high] }
+        signals:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              weight: { type: number }
+              detail: { type: string }
+    PaymentCheckout:
+      type: object
+      required: [provider]
+      properties:
+        provider: { type: string, enum: [stripe, mock] }
+        url: { type: string, format: uri }
+        order_id: { type: string, format: uuid }
+    InventoryLevel:
+      type: object
+      required: [sku_id, sku, product_title, warehouse_id, warehouse, on_hand, held, available, reorder_point]
+      properties:
+        sku_id: { type: string, format: uuid }
+        sku: { type: string }
+        product_title: { type: string }
+        warehouse_id: { type: string, format: uuid }
+        warehouse: { type: string }
+        on_hand: { type: integer }
+        held: { type: integer }
+        available: { type: integer }
+        reorder_point: { type: integer }
+    Warehouse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+    InventoryTransfer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        from_warehouse: { $ref: '#/components/schemas/Warehouse' }
+        to_warehouse: { $ref: '#/components/schemas/Warehouse' }
+        status: { type: string, enum: [in_transit, received] }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              sku_id: { type: string, format: uuid }
+              sku: { type: string }
+              qty: { type: integer }
+        created_at: { type: string, format: date-time }
+        received_at: { type: string, format: date-time, nullable: true }
+    ReturnRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        order_number: { type: string }
+        status: { type: string, enum: [requested, approved, rejected, refunded, closed] }
+        reason: { type: string }
+        refund_amount: { type: integer }
+        currency: { type: string }
+        created_at: { type: string, format: date-time }
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: string, format: uuid, nullable: true }
+        actor_email: { type: string, format: email, nullable: true }
+        metadata: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/TokenPair' } } } }
+        '401': { description: invalid credentials, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      responses: { '200': { description: rotated, content: { application/json: { schema: { $ref: '#/components/schemas/TokenPair' } } } } }
+  /auth/logout:
+    post:
+      tags: [auth]
+      security: [{ bearerAuth: [] }]
+      responses: { '204': { description: revoked } }
+
+  /storefront/products:
+    get:
+      tags: [catalog]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+                  page: { $ref: '#/components/schemas/Page' }
+  /storefront/products/{slug}:
+    get:
+      tags: [catalog]
+      parameters: [{ name: slug, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        '404': { description: not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /admin/products:
+    post:
+      tags: [catalog]
+      security: [{ bearerAuth: [] }]
+      description: Publishes a product with variants, SKUs and initial warehouse stock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductCreateRequest' }
+      responses:
+        '201': { description: product published }
+        '409': { description: slug already exists, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/products/{id}/archive:
+    post:
+      tags: [catalog]
+      security: [{ bearerAuth: [] }]
+      description: Archives a product without deleting its commercial history.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: product archived }
+  /admin/products/{id}:
+    patch:
+      tags: [catalog]
+      security: [{ bearerAuth: [] }]
+      description: Updates storefront product content and its primary SKU price.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUpdateRequest' }
+      responses:
+        '204': { description: product updated }
+
+  /inventory/reserve:
+    post:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      description: Atomically holds stock against available_to_sell with a TTL. Oversell-safe.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReserveRequest' } } }
+      responses:
+        '201':
+          description: reserved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reservations: { type: array, items: { $ref: '#/components/schemas/Reservation' } }
+        '409':
+          description: insufficient stock
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /inventory/release/{ref_id}:
+    post:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: ref_id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '204': { description: released } }
+
+  /admin/inventory:
+    get:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      description: Lists operational stock levels for every SKU and warehouse.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/InventoryLevel' } }
+  /admin/inventory/{sku_id}/adjustments:
+    post:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: sku_id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [warehouse_id, qty_delta]
+              properties:
+                warehouse_id: { type: string, format: uuid }
+                qty_delta: { type: integer, description: Signed physical-stock adjustment }
+      responses:
+        '204': { description: adjustment recorded }
+        '409': { description: adjustment would make stock negative, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/inventory/warehouses:
+    get:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: active warehouses } }
+  /admin/inventory/transfers:
+    get:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: transfer history } }
+    post:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      description: Moves available stock into transit between warehouses.
+      responses: { '201': { description: transfer created, content: { application/json: { schema: { $ref: '#/components/schemas/InventoryTransfer' } } } } }
+  /admin/inventory/transfers/{id}/receive:
+    post:
+      tags: [inventory]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: stock received, content: { application/json: { schema: { $ref: '#/components/schemas/InventoryTransfer' } } } } }
+
+  /storefront/payments/checkout:
+    post:
+      tags: [payments]
+      security: [{ bearerAuth: [] }]
+      description: Starts hosted Stripe Checkout or completes the local mock flow.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [checkout_session_id]
+              properties:
+                checkout_session_id: { type: string, format: uuid }
+      responses:
+        '201': { description: payment started, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentCheckout' } } } }
+        '409': { description: checkout session is not open, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /webhooks/stripe:
+    post:
+      tags: [payments]
+      description: Receives Stripe events and verifies the Stripe-Signature header.
+      responses:
+        '200': { description: accepted }
+        '400': { description: invalid signature or payload, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /admin/orders/{id}:
+    get:
+      tags: [orders]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /storefront/orders:
+    get:
+      tags: [orders]
+      security: [{ bearerAuth: [] }]
+      description: Lists the authenticated customer's order history.
+      responses: { '200': { description: customer order history } }
+  /admin/orders/{id}/transition:
+    post:
+      tags: [orders]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to: { type: string }
+                note: { type: string }
+      responses:
+        '200': { description: transitioned, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '422': { description: illegal transition, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/orders/{id}/notes:
+    post:
+      tags: [orders]
+      security: [{ bearerAuth: [] }]
+      description: Appends an immutable internal note to the order timeline.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string }
+      responses:
+        '200': { description: note recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+
+  /admin/fraud/scores:
+    get:
+      tags: [fraud]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: level, in: query, schema: { type: string, enum: [low, medium, high] } }]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/FraudScore' } }
+
+  /admin/analytics/overview:
+    get:
+      tags: [analytics]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: executive metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revenue: { $ref: '#/components/schemas/Money' }
+                  orders: { type: integer }
+                  aov: { $ref: '#/components/schemas/Money' }
+                  return_rate: { type: number }
+                  customer_growth: { type: number }
+  /admin/returns:
+    get:
+      tags: [returns]
+      security: [{ bearerAuth: [] }]
+      description: Lists return requests for the operations queue and history.
+      responses: { '200': { description: return queue } }
+  /admin/audit:
+    get:
+      tags: [audit]
+      security: [{ bearerAuth: [] }]
+      description: Lists append-only operational audit events.
+      responses: { '200': { description: audit history } }

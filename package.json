@@ -1,0 +1,25 @@
+{
+  "name": "atlas-commerce",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Atlas Commerce — a commerce operating system (storefront + command center + Go backend).",
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "dev:storefront": "pnpm --filter @atlas/storefront dev",
+    "dev:admin": "pnpm --filter @atlas/admin dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:e2e": "playwright test",
+    "types:gen": "openapi-typescript docs/openapi.yaml -o packages/types/src/api.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "openapi-typescript": "^7.4.0",
+    "typescript": "^5.6.0"
+  }
+}

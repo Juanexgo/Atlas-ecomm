@@ -1,0 +1,74 @@
+name: atlas-commerce
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-atlas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-atlas}
+      POSTGRES_DB: ${POSTGRES_DB:-atlas}
+    # Host port is configurable to avoid clashing with a local Postgres on 5432.
+    ports: ["${POSTGRES_HOST_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-atlas}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.8
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-atlas_dev_master_key}
+      MEILI_ENV: development
+    ports: ["7700:7700"]
+    volumes:
+      - meilidata:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    environment:
+      ATLAS_DB_DSN: postgres://${POSTGRES_USER:-atlas}:${POSTGRES_PASSWORD:-atlas}@postgres:5432/${POSTGRES_DB:-atlas}?sslmode=disable
+      ATLAS_REDIS_ADDR: redis:6379
+      ATLAS_MEILI_HOST: http://meilisearch:7700
+      ATLAS_MEILI_KEY: ${MEILI_MASTER_KEY:-atlas_dev_master_key}
+      ATLAS_JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private.pem
+      ATLAS_JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public.pem
+      ATLAS_ENV: development
+      ATLAS_STOREFRONT_URL: ${ATLAS_STOREFRONT_URL:-http://localhost:5173}
+      ATLAS_STRIPE_SECRET_KEY: ${ATLAS_STRIPE_SECRET_KEY:-}
+      ATLAS_STRIPE_WEBHOOK_SECRET: ${ATLAS_STRIPE_WEBHOOK_SECRET:-}
+      ATLAS_STRIPE_INSTALLMENTS_ENABLED: ${ATLAS_STRIPE_INSTALLMENTS_ENABLED:-false}
+      ATLAS_SUPABASE_URL: ${ATLAS_SUPABASE_URL:-}
+    ports: ["8080:8080"]
+    volumes:
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      meilisearch: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  meilidata:

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title>Atlas mark</title>
+  <rect width="96" height="96" rx="24" fill="#111827"/>
+  <path d="M48 16 78 80H65.5l-6.2-14H36.6l-6.1 14H18L48 16Zm0 24.7L40.9 56h14.2L48 40.7Z" fill="#ffffff"/>
+  <path d="M31 80 48 45l17 35H52.8L48 69l-4.8 11H31Z" fill="#3b82f6"/>
+</svg>

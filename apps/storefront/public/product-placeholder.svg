@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1125" role="img" aria-labelledby="title desc">
+  <title>Atlas product image placeholder</title>
+  <desc>Branded product placeholder</desc>
+  <rect width="900" height="1125" fill="#f1f5f9"/>
+  <rect x="64" y="64" width="772" height="997" rx="48" fill="#ffffff"/>
+  <rect x="144" y="154" width="612" height="640" rx="34" fill="#e2e8f0"/>
+  <path d="M450 292 612 674H535l-33-78H397l-32 78h-77l162-382Zm0 139-32 76h64l-32-76Z" fill="#111827"/>
+  <rect x="144" y="858" width="420" height="24" rx="12" fill="#cbd5e1"/>
+  <rect x="144" y="914" width="260" height="18" rx="9" fill="#dbe4ee"/>
+  <circle cx="700" cy="906" r="48" fill="#3b82f6"/>
+</svg>

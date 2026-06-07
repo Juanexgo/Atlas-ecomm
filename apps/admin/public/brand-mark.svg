@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title>Atlas Ops mark</title>
+  <rect width="96" height="96" rx="22" fill="#0f172a"/>
+  <path d="M22 70V26h10v34h12V34h10v26h12V18h10v52H22Z" fill="#38bdf8"/>
+  <path d="M20 76h56" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+</svg>

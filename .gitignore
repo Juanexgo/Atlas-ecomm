@@ -1,0 +1,22 @@
+# deps
+node_modules/
+# builds
+dist/
+test-results/
+playwright-report/
+services/api/bin/
+# env & secrets
+.env
+.env.local
+secrets/
+*.pem
+# local hidden workspace dirs
+.*/
+!.github/
+!.github/**
+# go
+*.test
+# editor
+.DS_Store
+.idea/
+.vscode/
